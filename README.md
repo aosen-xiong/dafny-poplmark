@@ -1,13 +1,13 @@
 # POPLmark in Dafny
 
-Starting with [Part 1A of the original POPLmark challenge](https://www.seas.upenn.edu/~plclub/poplmark/poplmark.pdf), algorithmic subtyping for pure System F<:.
+Verified [Parts 1A and 1B of the original POPLmark challenge](https://www.seas.upenn.edu/~plclub/poplmark/poplmark.pdf), algorithmic subtyping for System F<: with and without records.
 
 ## Verify
 
 With Dafny 4.11.0 on PATH, run from the repository root
 
 ```sh
-dafny verify src/Part1A.dfy
+dafny verify src/*.dfy
 ```
 
 ## Representation
@@ -44,6 +44,27 @@ In Narrow, g[i+1..] is the older context Γ, g[i] is Q and g[..i] represents
 the newer bindings Δ in reverse order. Updating slot i preserves all indices.
 
 To check the explicit induction arguments independently of Dafny's automatic
-lemma induction, run `dafny verify --manual-lemma-induction src/Part1A.dfy`.
+lemma induction, run `dafny verify --manual-lemma-induction src/*.dfy`.
 
-Part 1B (records) and the term language are outside this milestone.
+## Part 1B — finite records
+
+Part1B.dfy is a standalone extension. Compare it with Part1A.dfy using
+`git diff --no-index src/Part1A.dfy src/Part1B.dfy` to see the added cases.
+The two files share the same proof strategy and are maintained separately.
+
+A record is a chain of Field nodes ending in Empty. Scoped rules out
+duplicates and malformed tails. Natural numbers stand for labels.
+Done accepts any well-formed record against Empty. Step selects the target
+head by key in the source, checks depth subtyping, then checks the remaining
+target fields against the entire source. This implements SA-Rcd even when
+the source has extra fields or lists them in a different order.
+
+In Trans, Project selects a field derivation from the left premise and
+proves the intermediate field type strictly smaller than the record.
+For the tail, the middle type and left derivation stay fixed, so the measure
+adds the right derivation as a fourth component that strictly decreases.
+RecordChain checks width, permutation and depth in one composition.
+InvalidRecords excludes duplicates, malformed tails, missing fields and
+invalid depth comparisons, quantifying over arbitrary derivation witnesses.
+
+The next challenge is Part 2A, progress and preservation for pure F<:.
