@@ -138,4 +138,93 @@ module Part1A {
     assert Scoped(All(a,a),0);
     assert Sub([],All(Top,Var(0)),All(a,a),Forall(ToTop,Promote(Identity(a))));
   }
+
+  // Inserting a binder at depth c, then crossing n existing binders.
+  lemma ShiftLaw(t: Ty, z: nat, n: nat, c: nat)
+    ensures Shift(Shift(t,z,n),z+c,1) ==
+      (if c < n then Shift(t,z,n+1)
+       else Shift(Shift(t,z+c-n,1),z,n))
+    decreases t
+  {
+    match t
+    case Top =>
+    case Var(_) =>
+    case Arr(a,b) =>
+      ShiftLaw(a,z,n,c);
+      ShiftLaw(b,z,n,c);
+    case All(a,b) =>
+      ShiftLaw(a,z,n,c);
+      ShiftLaw(b,z+1,n,c);
+  }
+
+  ghost function Insert(g: Ctx, c: nat, x: Ty): Ctx
+    requires c <= |g|
+    decreases c
+  {
+    if c == 0 then [x]+g
+    else [Shift(g[0],c-1,1)] + Insert(g[1..],c-1,x)
+  }
+
+  lemma InsertOk(g: Ctx, c: nat, x: Ty)
+    requires c <= |g| && Ok(g) && Scoped(x,|g|-c)
+    ensures Ok(Insert(g,c,x)) && |Insert(g,c,x)| == |g|+1
+    decreases c
+  {
+    if c == 0 { Extend(g,x); }
+    else {
+      InsertOk(g[1..],c-1,x);
+      ShiftScoped(g[0],|g|-1,c-1,1);
+      Extend(Insert(g[1..],c-1,x),Shift(g[0],c-1,1));
+    }
+  }
+
+  lemma InsertAt(g: Ctx, c: nat, x: Ty, i: nat)
+    requires i < |g| && c <= |g|
+    ensures var h := Insert(g,c,x);
+      |h| == |g|+1 &&
+      (if i < c then h[i] == Shift(g[i],c-i-1,1) else h[i+1] == g[i])
+    decreases c
+  {
+    if c > 0 {
+      if i > 0 {
+        InsertAt(g[1..],c-1,x,i-1);
+        assert g[1..][i-1] == g[i];
+      } else {
+        InsertLen(g[1..],c-1,x);
+      }
+    }
+  }
+
+  lemma InsertLen(g: Ctx, c: nat, x: Ty)
+    requires c <= |g|
+    ensures |Insert(g,c,x)| == |g|+1
+  {
+    if c > 0 { InsertLen(g[1..],c-1,x); }
+  }
+
+  lemma Weaken(g: Ctx, s: Ty, t: Ty, d: Proof, c: nat, x: Ty)
+    requires Sub(g,s,t,d) && c <= |g| && Scoped(x,|g|-c)
+    ensures Sub(Insert(g,c,x),Shift(s,c,1),Shift(t,c,1),d)
+    decreases d
+  {
+    InsertOk(g,c,x);
+    ShiftScoped(s,|g|,c,1);
+    ShiftScoped(t,|g|,c,1);
+    match d
+    case ToTop =>
+    case ReflVar =>
+    case Promote(p) =>
+      var i := s.i;
+      InsertAt(g,c,x,i);
+      ShiftLaw(g[i],0,i+1,c);
+      assert Lookup(Insert(g,c,x),if i < c then i else i+1) == Shift(Lookup(g,i),c,1);
+      Weaken(g,Lookup(g,i),t,p,c,x);
+    case Arrow(a,b) =>
+      Weaken(g,t.dom,s.dom,a,c,x);
+      Weaken(g,s.cod,t.cod,b,c,x);
+    case Forall(a,b) =>
+      Weaken(g,t.bound,s.bound,a,c,x);
+      assert ([t.bound]+g)[1..] == g;
+      Weaken([t.bound]+g,s.body,t.body,b,c+1,x);
+  }
 }
