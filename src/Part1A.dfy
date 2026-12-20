@@ -227,4 +227,135 @@ module Part1A {
       assert ([t.bound]+g)[1..] == g;
       Weaken([t.bound]+g,s.body,t.body,b,c+1,x);
   }
+
+  ghost function Size(t: Ty): nat {
+    match t
+    case Top => 1
+    case Var(_) => 1
+    case Arr(a,b) => 1 + Size(a) + Size(b)
+    case All(a,b) => 1 + Size(a) + Size(b)
+  }
+
+  lemma ShiftSize(t: Ty, c: nat, k: nat)
+    ensures Size(Shift(t,c,k)) == Size(t)
+  {
+    match t
+    case Top =>
+    case Var(_) =>
+    case Arr(a,b) =>
+      ShiftSize(a,c,k);
+      ShiftSize(b,c,k);
+    case All(a,b) =>
+      ShiftSize(a,c,k);
+      ShiftSize(b,c+1,k);
+  }
+
+  // The two contexts agree except at i. The replacement is compared
+  // with the old bound in the shared, older part of the context.
+  lemma ReplaceBound(g: Ctx, i: nat, x: Ty, p: Proof)
+    requires Ok(g) && i < |g| && Sub(g[i+1..],x,g[i],p)
+    ensures Ok(g[i:=x])
+    ensures Sub(g[i:=x],Shift(x,0,i+1),Lookup(g,i),p)
+    decreases i
+  {
+    var h := g[i:=x];
+    if i == 0 {
+      assert h == [x]+g[1..];
+      Weaken(g[1..],x,g[0],p,0,x);
+    } else {
+      var r := g[1..];
+      assert r[i..] == g[i+1..] && r[i-1] == g[i];
+      ReplaceBound(r,i-1,x,p);
+      assert h == [g[0]]+r[i-1:=x];
+      Weaken(r[i-1:=x],Shift(x,0,i),Shift(g[i],0,i),p,0,g[0]);
+      ShiftLaw(x,0,i,0);
+      ShiftLaw(g[i],0,i,0);
+    }
+  }
+
+  // At equal size, narrowing may invoke transitivity. The converse
+  // occurs only on the strictly smaller bound of a universal type.
+  lemma Narrow(g: Ctx, s: Ty, t: Ty, d: Proof, i: nat, x: Ty, p: Proof)
+      returns (e: Proof)
+    requires Sub(g,s,t,d) && i < |g| && Sub(g[i+1..],x,g[i],p)
+    ensures Sub(g[i:=x],s,t,e)
+    decreases Size(g[i]), 1, d
+  {
+    var h := g[i:=x];
+    ReplaceBound(g,i,x,p);
+    match d
+    case ToTop => e := ToTop;
+    case ReflVar => e := ReflVar;
+    case Promote(a) =>
+      var b := Narrow(g,Lookup(g,s.i),t,a,i,x,p);
+      if s.i == i {
+        ShiftSize(g[i],0,i+1);
+        b := Trans(h,Lookup(h,i),Lookup(g,i),t,p,b);
+      }
+      e := Promote(b);
+    case Arrow(a,b) =>
+      var u := Narrow(g,t.dom,s.dom,a,i,x,p);
+      var v := Narrow(g,s.cod,t.cod,b,i,x,p);
+      e := Arrow(u,v);
+    case Forall(a,b) =>
+      var u := Narrow(g,t.bound,s.bound,a,i,x,p);
+      var r := [t.bound]+g;
+      assert r[i+2..] == g[i+1..] && r[i+1] == g[i];
+      assert r[i+1:=x] == [t.bound]+h;
+      var v := Narrow(r,s.body,t.body,b,i+1,x,p);
+      e := Forall(u,v);
+  }
+
+  lemma Trans(g: Ctx, s: Ty, q: Ty, t: Ty, d: Proof, e: Proof)
+      returns (f: Proof)
+    requires Sub(g,s,q,d) && Sub(g,q,t,e)
+    ensures Sub(g,s,t,f)
+    decreases Size(q), 0, d
+  {
+    if t.Top? { return ToTop; }
+    if d.ReflVar? { return e; }
+    if d.Promote? {
+      var p := Trans(g,Lookup(g,s.i),q,t,d.p,e);
+      return Promote(p);
+    }
+    if q.Arr? {
+      assert d.Arrow? && e.Arrow?;
+      var a := Trans(g,t.dom,q.dom,s.dom,e.arg,d.arg);
+      var b := Trans(g,s.cod,q.cod,t.cod,d.res,e.res);
+      f := Arrow(a,b);
+    } else {
+      assert d.Forall? && e.Forall?;
+      var a := Trans(g,t.bound,q.bound,s.bound,e.bnd,d.bnd);
+      var r := [q.bound]+g;
+      assert r[1..] == g && r[0:=t.bound] == [t.bound]+g;
+      var p := Narrow(r,s.body,q.body,d.inner,0,t.bound,e.bnd);
+      var b := Trans([t.bound]+g,s.body,q.body,t.body,p,e.inner);
+      f := Forall(a,b);
+    }
+  }
+
+  // Trans on universals calls Narrow on the left body. Its promotion
+  // at index zero calls Trans again, this time on an arrow.
+  lemma UniversalChain()
+  {
+    var a := Arr(Top,Top);
+    var b := Arr(Top,a);
+    var s := All(Top,Var(0));
+    var q := All(a,a);
+    var t := All(b,a);
+    Extend([],a);
+    Extend([],b);
+    Reflexivity([a],a);
+    Reflexivity([b],a);
+    assert Lookup([a],0) == a;
+    assert Sub([a],Var(0),a,Promote(Identity(a)));
+    assert Sub([],a,Top,ToTop);
+    assert Sub([],Top,Top,ToTop);
+    assert Sub([],b,a,Arrow(ToTop,ToTop));
+    assert Scoped(s,0) && Scoped(q,0) && Scoped(t,0);
+    var left := Forall(ToTop,Promote(Identity(a)));
+    var right := Forall(Arrow(ToTop,ToTop),Identity(a));
+    var result := Trans([],s,q,t,left,right);
+    assert Sub([],s,t,result);
+  }
 }
