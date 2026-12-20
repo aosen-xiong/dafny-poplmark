@@ -32,7 +32,7 @@ module Part1B {
     |g| == 0 || (Scoped(g[0], |g|-1) && Ok(g[1..]))
   }
 
-  ghost function Shift(t: Ty, cut: nat, byN: nat): Ty {
+  function Shift(t: Ty, cut: nat, byN: nat): Ty {
     match t
     case Top => Top
     case Var(i) => if i < cut then t else Var(i+byN)
