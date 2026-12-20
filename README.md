@@ -167,3 +167,5 @@ took 42 reductions and about 0.83 seconds. The archive's additional
 typecheck.poplmark suite is outside the three Part 3 reduction tasks.
 This project checks typing derivations in proofs and provides no executable
 type inference or type checking command.
+
+See [the adversarial audit](AUDIT.md) for proof boundaries and negative controls.

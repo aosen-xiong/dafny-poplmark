@@ -81,6 +81,28 @@ module Part3 {
     assert Path(m,m,0);
   }
 
+  lemma AppendStep(m: Tm, cur: Tm, u: Tm, i: nat)
+    requires Path(m,cur,i) && Eval(cur) == Next(u)
+    ensures Path(m,u,i+1)
+    decreases i
+  {
+    if i == 0 {
+      Correspondence(cur,u);
+      assert Path(u,u,0);
+    } else {
+      var w :| Reduces(m,w) && Path(w,cur,i-1);
+      AppendStep(w,cur,u,i-1);
+      assert Path(w,u,i);
+    }
+  }
+
+  ghost predicate CanRun(m: Tm, i: nat) { exists u: Tm :: Path(m,u,i) }
+
+  ghost predicate Finished(m: Tm, n: Tm, i: nat, answer: Answer) {
+    exists last: Tm :: Path(m,last,i) && Eval(last) == Stop &&
+      answer == (if last == n then Yes else No)
+  }
+
   // A finite budget always terminates. Stop is tested before fuel so
   // that a term normalizing in exactly budget steps still gets an answer.
   datatype Answer = Yes | No | Unknown
@@ -89,11 +111,14 @@ module Part3 {
     ensures steps <= budget
     ensures answer != Unknown ==> (answer == Yes <==> Ends(m,n))
     ensures answer == Unknown ==> steps == budget
+    ensures answer == Unknown ==> CanRun(m,budget+1)
+    ensures answer != Unknown ==> Finished(m,n,steps,answer)
   {
     var cur := m;
     steps := 0;
     while true
       invariant steps <= budget
+      invariant Path(m,cur,steps)
       invariant Ends(cur,n) == Ends(m,n)
       decreases budget-steps
     {
@@ -102,7 +127,11 @@ module Part3 {
         Terminal(cur,n);
         return (if cur == n then Yes else No),steps;
       }
-      if steps == budget { return Unknown,steps; }
+      AppendStep(m,cur,r.outcome,steps);
+      if steps == budget {
+        assert Path(m,r.outcome,budget+1);
+        return Unknown,steps;
+      }
       Advance(cur,r.outcome,n);
       cur := r.outcome;
       steps := steps+1;
@@ -113,10 +142,12 @@ module Part3 {
   method UntilStop(m: Tm, n: Tm) returns (answer: Answer, steps: nat)
     decreases *
     ensures answer != Unknown && (answer == Yes <==> Ends(m,n))
+    ensures Finished(m,n,steps,answer)
   {
     var cur := m;
     steps := 0;
     while true
+      invariant Path(m,cur,steps)
       invariant Ends(cur,n) == Ends(m,n)
       decreases *
     {
@@ -125,6 +156,7 @@ module Part3 {
         Terminal(cur,n);
         return (if cur == n then Yes else No),steps;
       }
+      AppendStep(m,cur,r.outcome,steps);
       Advance(cur,r.outcome,n);
       cur := r.outcome;
       steps := steps+1;

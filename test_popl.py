@@ -67,3 +67,19 @@ class Tests(unittest.TestCase):
         m = self.parse("lambda X <: Top. lambda z:{a:All Y <: X.Y -> X}. "
                        "let {a=f:Top}=z in f [X] z")
         self.assertEqual(self.parse(self.syntax.render(m)), m)
+
+    def test_simultaneous_pattern_substitution(self):
+        # Build expected results from named, open values. Each refers to a
+        # different name also bound by the pattern. No de Bruijn arithmetic.
+        from itertools import permutations
+        for width in range(1, 6):
+            indices = list(range(width))
+            values = [f"(lambda a:X. x{(i+1)%width} a)" for i in indices]
+            pattern = "{" + ",".join(f"k{i}={{v=x{i}:Top}}" for i in indices) + "}"
+            result = "{" + ",".join(f"k{i}={values[i]}" for i in indices) + "}"
+            body = "{" + ",".join(f"k{i}=x{i}" for i in indices) + "}"
+            for order in permutations(indices):
+                rhs = "{extra={}," + ",".join(f"k{i}={{v={values[i]}}}" for i in order) + "}"
+                with self.subTest(order=order):
+                    self.step(f"let {pattern}={rhs} in lambda X <: Top. lambda z:Top. {body}",
+                              f"lambda Y <: Top. lambda z:Top. {result}")
