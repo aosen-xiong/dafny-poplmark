@@ -1,6 +1,6 @@
 # POPLmark in Dafny
 
-Verified [Parts 1A and 1B of the original POPLmark challenge](https://www.seas.upenn.edu/~plclub/poplmark/poplmark.pdf), algorithmic subtyping for System F<: with and without records.
+Verified [Parts 1A, 1B and 2A of the original POPLmark challenge](https://www.seas.upenn.edu/~plclub/poplmark/poplmark.pdf), algorithmic subtyping for System F<: with and without records, plus type safety for pure System F<:.
 
 ## Verify
 
@@ -67,4 +67,37 @@ RecordChain checks width, permutation and depth in one composition.
 InvalidRecords excludes duplicates, malformed tails, missing fields and
 invalid depth comparisons, quantifying over arbitrary derivation witnesses.
 
-The next challenge is Part 2A, progress and preservation for pure F<:.
+## Part 2A — type safety for pure System F<:
+
+Part2A.dfy imports Part1A.dfy. The judgment Typed(g,r,m,t,d) checks
+derivation d for term m at type t. The type bounds g and term assumptions r
+use separate zero-based de Bruijn indices. Term assumptions are interpreted
+in the current type scope. Crossing a type binder shifts the types throughout
+r. Every judgment checks its result type's scope. Unused entries in r need
+no scoping hypothesis, so preservation also covers this more general case.
+
+- Morph requires each type variable's image to be a subtype of its
+  transformed bound. MapSub and TypeSubst transport subtyping and typing
+  along these maps. PushMorph gives weakening and Plug gives substitution.
+- TermSubst handles insertion (Gap) and substitution (Fill). Under a lambda
+  it shifts the replacement's term indices. Under a type abstraction it
+  shifts the replacement's free type indices.
+- Invert composes trailing subsumption proofs by transitivity. TypeBeta
+  uses the actual argument below both the exposed and original bounds.
+- Preservation (3.3) constructs a derivation at the original type for any
+  successful Step in an open context. Progress (3.4) proves that a closed
+  well-typed term is a value or takes a step. Step is a ghost function.
+
+Contexts.dfy follows the paper's E-Ctx presentation. ContextStep proves
+every valid context filled with a primitive redex takes the specified step.
+Decompose recovers such a context and redex from every successful Step,
+including for untyped terms. PreservationCtx and ProgressCtx state the
+theorems directly with these witnesses. PolyId checks two successive
+reductions, and CaptureChecks exercises substitution under both binders.
+
+PushAct supplies explicit recursive induction hypotheses. Its local
+induction attribute avoids an expensive duplicate automatic induction.
+The proof remains verified. Use the full verification command above to
+check all dependencies, since Dafny skips included files by default.
+
+Part 2B (records and pattern matching) remains open.
