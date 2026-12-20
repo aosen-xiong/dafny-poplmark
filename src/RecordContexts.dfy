@@ -5,7 +5,6 @@ module RecordContexts {
 
   datatype E = Hole | OnLeft(inner: E, arg: Tm) | OnRight(v: Tm, inner: E)
              | OnType(inner: E, actual: Ty)
-
              | OnItem(l: nat, inner: E, rest: Tm) | OnRest(l: nat, v: Tm, inner: E)
              | OnProj(inner: E, l: nat) | OnLet(p: Pat, inner: E, body: Tm)
 
@@ -98,4 +97,48 @@ module RecordContexts {
     k,m,n := Decompose(t);
   }
 
+  // A nested pattern binds two different types. The body selects the
+  // second binder. Keeping this example typed guards against vacuous rules.
+  lemma NestedLet()
+  {
+    var a := Arr(Top,Top);
+    var id := Lam(Top,Ref(0));
+    var inner := Row(2,id,Nil);
+    var rest := Row(1,inner,Nil);
+    var v := Row(0,Nil,rest);
+    var q := Field(2,a,Empty);
+    var r := Field(1,q,Empty);
+    var s := Field(0,Empty,r);
+    var p0 := Pair(2,Bind(a),Unit);
+    var p1 := Pair(1,p0,Unit);
+    var p := Pair(0,Bind(Empty),p1);
+    assert Proper(p0) && Proper(p1) && Proper(p);
+    assert Want(p0) == q && Want(p1) == r && Want(p) == s;
+    assert Binds(p0) == [a] && Binds(p1) == [a] && Binds(p) == [Empty,a];
+    assert Typed([],[],Nil,Empty,DNil);
+    assert Typed([],[Top],Ref(0),Top,Use);
+    assert Typed([],[],id,a,Abs(Use));
+    var d0 := DRow(Abs(Use),DNil);
+    var d1 := DRow(d0,DNil);
+    var d := DRow(DNil,d1);
+    assert Scoped(q,0) && Scoped(r,0) && Scoped(s,0);
+    assert Typed([],[],inner,q,d0);
+    assert Typed([],[],rest,r,d1);
+    assert Typed([],[],v,s,d);
+    assert Typed([],Binds(p)+[],Ref(1),a,Use);
+    var m := Let(p,v,Ref(1));
+    assert Typed([],[],m,a,DLet(d,Use));
+    Progress(m,a,DLet(d,Use));
+    var e := Preservation([],[],m,a,DLet(d,Use));
+    assert Value(inner) && Value(rest) && Value(v);
+    assert Find(v,0) == Next(Nil) && Find(v,1) == Next(inner);
+    assert Find(inner,2) == Next(id);
+    assert Terms(Ref(1),0,Fill(Lift(Nil,1))) == Ref(0);
+    assert Terms(Ref(0),0,Fill(Lift(id,0))) == id;
+    assert Apply(Bind(a),id,Ref(0),0) == Next(id);
+    assert Apply(p0,inner,Ref(0),0) == Next(id);
+    assert Apply(p1,v,Ref(0),0) == Next(id);
+    assert Apply(p,v,Ref(1),0) == Next(id);
+    assert Eval(m) == Next(id) && Typed([],[],id,a,e);
+  }
 }

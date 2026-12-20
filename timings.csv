@@ -1,0 +1,16 @@
+test,task,steps,seconds,pass
+"two times one, step 1",one,1,0.000147,True
+"two times one, step 2",one,1,0.000130,True
+"two times three, step 3",one,1,0.000169,True
+"two times three, step 4",one,1,0.000489,True
+"two times three, step 5",one,1,0.000443,True
+"one + one, step 1",animate,1,0.000111,True
+"one + one, step 2",animate,1,0.000154,True
+"fact 2",check,6,0.002613,True
+"fact 3",check,12,0.012720,True
+"fact 4",check,17,0.021519,True
+"fact 5",check,22,0.061501,True
+"fact 6",check,27,0.132033,True
+"fact 7",check,32,0.323167,True
+"fact 8",check,37,0.478680,True
+"fact 9",check,42,0.832119,True

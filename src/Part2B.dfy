@@ -30,7 +30,7 @@ module Part2B {
     case Top =>
     case Var(i) => assert h(if i < c then i else i+1) == Shift(f(i),c,1);
     case Arr(a,b) => Move(a,f,h,c); Move(b,f,h,c);
-    case Empty => 
+    case Empty =>
     case Field(l,a,b) => Move(a,f,h,c); Move(b,f,h,c);
     case All(a,b) =>
       Move(a,f,h,c);
@@ -54,7 +54,7 @@ module Part2B {
     case Top =>
     case Var(i) =>
     case Arr(a,b) => Square(a,f,g,h,k); Square(b,f,g,h,k);
-    case Empty => 
+    case Empty =>
     case Field(l,a,b) => Square(a,f,g,h,k); Square(b,f,g,h,k);
     case All(a,b) =>
       Square(a,f,g,h,k);
@@ -78,7 +78,7 @@ module Part2B {
     case Top =>
     case Var(i) => assert f(if i < c then i else i+1) == Var(i);
     case Arr(a,b) => Cancel(a,f,c); Cancel(b,f,c);
-    case Empty => 
+    case Empty =>
     case Field(l,a,b) => Cancel(a,f,c); Cancel(b,f,c);
     case All(a,b) =>
       Cancel(a,f,c);
@@ -168,7 +168,7 @@ module Part2B {
     case Var(i) =>
       var p :| Sub(h,f(i),Act(Lookup(g,i),f),p);
     case Arr(a,b) => MapScope(g,h,f,a); MapScope(g,h,f,b);
-    case Empty => 
+    case Empty =>
     case Field(l,a,b) => MapScope(g,h,f,a); MapScope(g,h,f,b); ActKey(b,f,l,|g|);
     case All(a,b) =>
       MapScope(g,h,f,a);
@@ -240,7 +240,7 @@ module Part2B {
     case Top =>
     case Var(i) =>
     case Arr(a,b) => PushAct(a,f,c); PushAct(b,f,c);
-    case Empty => 
+    case Empty =>
     case Field(l,a,b) => PushAct(a,f,c); PushAct(b,f,c);
     case All(a,b) =>
       PushAct(a,f,c);
@@ -649,8 +649,7 @@ module Part2B {
       else
         var a := Eval(m.rhs);
         if a.Stop? then Stop else Next(Let(m.pat,a.outcome,m.body))
-    else
-    if m.App? then
+    else if m.App? then
       if !Value(m.fun) then
         match Eval(m.fun) {
           case Stop => Stop

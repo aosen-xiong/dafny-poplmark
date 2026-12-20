@@ -1,6 +1,6 @@
 # POPLmark in Dafny
 
-Verified [Parts 1A, 1B and 2A of the original POPLmark challenge](https://www.seas.upenn.edu/~plclub/poplmark/poplmark.pdf), algorithmic subtyping for System F<: with and without records, plus type safety for pure System F<:.
+Dafny mechanization of the [original POPLmark challenge](https://www.seas.upenn.edu/~plclub/poplmark/poplmark.pdf). Parts 1A–2B prove subtyping and safety. Part 3 compiles the record calculus into a reduction oracle.
 
 ## Verify
 
@@ -100,4 +100,70 @@ induction attribute avoids an expensive duplicate automatic induction.
 The proof remains verified. Use the full verification command above to
 check all dependencies, since Dafny skips included files by default.
 
-Part 2B (records and pattern matching) remains open.
+## Part 2B — records and nested patterns
+
+Part2B.dfy extends the Part 2A proof structure using Part1B. Row and Nil
+represent ordered record literals. DRow checks each field and requires a
+literal tail derivation (Raw), so subsumption cannot hide duplicate fields
+in a literal. Projection uses Invert, Project and RawSelect to recover the
+field value at the requested supertype.
+
+Want computes the required input type of a pattern. Binds lists variable
+types from left to right, starting at de Bruijn index zero. Proper excludes
+a variable in the tail of a pattern's field list. Scoping of Want enforces
+distinct labels. MatchTyped proves that matching succeeds on a well-typed
+value and discharges all the pattern assumptions. Apply lifts each matched
+value over the remaining binders before substitution, including those of
+later siblings in a nested pattern.
+
+RecordContexts.dfy proves the evaluation-context characterization in both
+directions and gives progress and preservation for the extended calculus.
+NestedLet checks an explicit typed derivation with two distinct binder types.
+
+## Part 3 — run the reduction oracle
+
+Use Dafny 4.11.0, Make and Python 3.10+ (tested with 3.12.16). The build
+verifies the imported modules and emits Python under build/popl-py. The
+Python standard library suffices. The CLI accepts named ASCII terms.
+
+```sh
+make test
+python3 popl.py step 'let {a=x:Top} = {b={},a=lambda y:Top.y} in x'
+python3 popl.py one '(lambda x:Top.x) {}' '{}'
+python3 popl.py check '(lambda X <: Top. lambda x:X.x) [Top] {}' '{}' --budget 2
+make benchmark
+```
+
+Expected results are an identity function, True, and Yes in two steps.
+Use `make verify` for the full repository and `make manual` to disable
+automatic lemma induction.
+
+- Animate returns a successor or Stop. One tests a proposed successor.
+  Correspondence relates both to the evaluation contexts from Part 2B.
+- Check compares the final irreducible term with a proposed target.
+  Ends uses the reflexive-transitive closure of context reduction. An
+  irreducible stuck term also counts as a normal form. The CLI defaults to
+  10,000 reductions. The bounded method terminates and returns Unknown
+  when a further step is possible at the limit.
+- A negative budget selects UntilStop. Its result is verified under partial
+  correctness. It may diverge on untyped input. No normalization theorem
+  is assumed or proved.
+- The ASCII parser and printer in popl.py are unverified. They resolve
+  names to indices, reject duplicate field labels and pattern binders, and
+  round-trip the benchmark terms. The reduction logic runs directly in
+  Dafny-generated code. Python recursion and memory limits still apply.
+
+### Measurements
+
+[The challenge site](https://www.seas.upenn.edu/~plclub/poplmark/) links
+the original challenge-03.zip. The benchmark target downloads and checks
+the archive against a pinned SHA-256 digest. For an offline copy, use
+`make benchmark ARCHIVE=/path/to/challenge-03.zip`.
+
+timings.csv records one wall-clock run per test on Linux x86-64, excluding
+parsing, round trips and compilation. All seven step tests (including two
+successor requests) and eight evaluation tests passed. The fact 9 case
+took 42 reductions and about 0.83 seconds. The archive's additional
+typecheck.poplmark suite is outside the three Part 3 reduction tasks.
+This project checks typing derivations in proofs and provides no executable
+type inference or type checking command.
