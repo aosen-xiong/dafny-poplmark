@@ -1,5 +1,7 @@
 # POPLmark in Dafny
 
+[![Dafny](https://github.com/aosen-xiong/dafny-poplmark/actions/workflows/dafny.yml/badge.svg?branch=main)](https://github.com/aosen-xiong/dafny-poplmark/actions/workflows/dafny.yml)
+
 Dafny mechanization of the [original POPLmark challenge](https://www.seas.upenn.edu/~plclub/poplmark/poplmark.pdf). Parts 1A–2B prove subtyping and safety. Part 3 compiles the record calculus into a reduction oracle.
 
 ## Verify
@@ -9,6 +11,9 @@ With Dafny 4.11.0 on PATH, run from the repository root
 ```sh
 dafny verify src/*.dfy
 ```
+
+GitHub Actions runs `make verify`, `make manual` and `make test` on pushes to
+`main` and pull requests. You can also start a run from the Actions tab.
 
 ## Representation
 
